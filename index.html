@@ -189,11 +189,14 @@ nav button.on .navlabel{font-weight:800}
 <nav id="nav"></nav>
 <div id="pa"></div>
 <script>
-// ===== PWA Manifest & Offline Service Worker Setup (Single-File Self-Contained) =====
+// ===== PWA Manifest & Offline Service Worker Setup (Smart Web-Context Aware) =====
 let deferredPrompt = null;
 let isInstalled = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const isWebContext = (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
 
 (function setupPWA(){
+  if (!isWebContext) return; // Local file:// or Android content:// থেকে খুললে PWA রেজিস্ট্রেশন স্কিপ করবে
+
   const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#024e3a"/><circle cx="256" cy="256" r="185" fill="none" stroke="#f8c800" stroke-width="22"/><text x="256" y="315" font-size="210" font-weight="800" text-anchor="middle" fill="#ffffff" font-family="sans-serif">৳</text></svg>`;
   const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
 
@@ -226,10 +229,9 @@ let isInstalled = window.matchMedia('(display-mode: standalone)').matches || win
     document.head.appendChild(manifestLink);
   } catch (e) {}
 
-  // Offline Cache via Service Worker (works on HTTPS / localhost)
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  if ('serviceWorker' in navigator) {
     const swCode = `
-      const CACHE = 'mydailyhishab-offline-v1';
+      const CACHE = 'mydailyhishab-offline-v2';
       self.addEventListener('install', e => {
         self.skipWaiting();
         e.waitUntil(caches.open(CACHE).then(c => c.addAll([self.location.href.split('#')[0]]).catch(() => {})));
@@ -275,9 +277,13 @@ window.addEventListener('appinstalled', () => {
   render();
 });
 
+function canShowInstall() {
+  return isWebContext && !isInstalled && (deferredPrompt || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
+}
+
 function updateInstallUI() {
   const btn = document.getElementById('hdrInstallBtn');
-  if (btn) btn.style.display = (!isInstalled && (deferredPrompt || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent))) ? 'inline-flex' : 'none';
+  if (btn) btn.style.display = canShowInstall() ? 'inline-flex' : 'none';
 }
 
 async function triggerInstall() {
@@ -299,7 +305,7 @@ async function triggerInstall() {
   );
 }
 
-function openGuide(isFirstTime = false) {
+function openGuide() {
   modal(
     '<h2>📘 দ্রুত ব্যবহারবিধি (Quick Guide)</h2>' +
     '<div class="mut" style="margin-bottom:8px">মাত্র ১ মিনিটে জেনে নিন কীভাবে সহজেই প্রতিদিনের হিসাব রাখবেন:</div>' +
@@ -309,7 +315,7 @@ function openGuide(isFirstTime = false) {
     '<div class="guide-step"><div class="guide-num">৪</div><div><b>অফলাইন ও ব্যাকআপ সুরক্ষা:</b> আপনার সব হিসাব আপনার ফোনেই সুরক্ষিত থাকে। ফোন বদলালে বা নিরাপত্তার জন্য <b>"রিপোর্ট → ব্যাকআপ সেভ"</b> বাটনে চেপে ফাইলটি সেভ রাখুন।</div></div>' +
     '<div style="margin-top:12px" class="grid">' +
       '<button onclick="finishGuide()">শুরু করুন ✓</button>' +
-      (!isInstalled ? '<button class="g" onclick="closeModal();triggerInstall()">📲 অ্যাপ ইনস্টল</button>' : '<button class="g" onclick="closeModal()">বন্ধ করুন</button>') +
+      (canShowInstall() ? '<button class="g" onclick="closeModal();triggerInstall()">📲 অ্যাপ ইনস্টল</button>' : '<button class="g" onclick="closeModal()">বন্ধ করুন</button>') +
     '</div>'
   );
 }
@@ -493,7 +499,7 @@ const SCALE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 function render(){
  updateInstallUI();
  const s=stats(),A=document.getElementById('app');let h='';
- const installBanner = (!isInstalled && (deferredPrompt || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)))
+ const installBanner = canShowInstall()
   ? '<div class="pwa-banner"><div><b>📲 অফলাইন অ্যাপ হিসেবে ইনস্টল করুন</b><span>ইন্টারনেট ছাড়াই ফোনের হোম স্ক্রিন থেকে ব্যবহার করুন</span></div><button type="button" onclick="triggerInstall()">ইনস্টল</button></div>'
   : '';
  if(tab==='home'&&det){h=mnav()+detHTML(s)}else if(tab==='home'){
@@ -686,7 +692,7 @@ function doPrint(){
 init();render();
 try {
   if (!localStorage.getItem('hishab_guide_seen_v1')) {
-    setTimeout(() => openGuide(true), 400);
+    setTimeout(() => openGuide(), 400);
   }
 } catch (e) {}
 </script>
